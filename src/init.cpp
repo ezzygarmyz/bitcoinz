@@ -45,6 +45,7 @@
 #include "wallet/walletdb.h"
 #endif
 #include "warnings.h"
+#include <algorithm>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -73,6 +74,18 @@ static const bool DEFAULT_PROXYRANDOMIZE = true;
 static const bool DEFAULT_REST_ENABLE = false;
 static const bool DEFAULT_DISABLE_SAFEMODE = false;
 static const bool DEFAULT_STOPAFTERBLOCKIMPORT = false;
+
+static bool IsDebugLoggingDisabled()
+{
+    if (GetBoolArg("-nodebug", false)) {
+        return true;
+    }
+
+    const auto debugArgs = mapMultiArgs.find("-debug");
+    return debugArgs != mapMultiArgs.end() &&
+        std::find(debugArgs->second.begin(), debugArgs->second.end(), "0") !=
+            debugArgs->second.end();
+}
 
 // The time that the wallet will wait for the block index to load
 // during startup before timing out.
@@ -992,6 +1005,9 @@ void InitParameterInteraction()
 void InitLogging()
 {
     fPrintToConsole = GetBoolArg("-printtoconsole", false);
+    if (IsDebugLoggingDisabled()) {
+        fPrintToDebugLog = false;
+    }
     fLogTimestamps = GetBoolArg("-logtimestamps", true);
     fLogIPs = GetBoolArg("-logips", false);
 
@@ -1097,8 +1113,9 @@ bool AppInit2()
     if (mapMultiArgs.count("-debug") > 0) {
         // Special-case: if -debug=0/-nodebug is set, turn off debugging messages
         const std::vector<std::string>& categories = mapMultiArgs.at("-debug");
+        const bool debugDisabled = IsDebugLoggingDisabled();
 
-        if (!(GetBoolArg("-nodebug", false) || find(categories.begin(), categories.end(), std::string("0")) != categories.end())) {
+        if (!debugDisabled) {
             for (const auto& cat : categories) {
                 uint32_t flag;
                 if (!GetLogCategory(&flag, &cat)) {
@@ -1109,7 +1126,7 @@ bool AppInit2()
         }
 
         // Special case: if debug=zrpcunsafe, implies debug=zrpc, so add it to debug categories
-        if (!(GetBoolArg("-nodebug", false) || find(categories.begin(), categories.end(), std::string("zrpcunsafe")) != categories.end())) {
+        if (!debugDisabled && find(categories.begin(), categories.end(), std::string("zrpcunsafe")) == categories.end()) {
             std::string zrpcString = "zrpc";
             if (find(categories.begin(), categories.end(), zrpcString) == categories.end()) {
                 InitWarning(_("Logging category 'zrpcunsafe' requires 'zrpc'\n"));

@@ -69,6 +69,10 @@ fs::path GetDebugLogPath()
 
 bool OpenDebugLog()
 {
+    if (!fPrintToDebugLog) {
+        return true;
+    }
+
     std::call_once(debugPrintInitFlag, &DebugPrintInit);
     std::lock_guard<std::mutex> scoped_lock(*mutexDebugLog);
 
@@ -244,6 +248,10 @@ int LogPrintStr(const std::string &str)
 
 void ShrinkDebugFile()
 {
+    if (!fPrintToDebugLog) {
+        return;
+    }
+
     // Amount of debug.log to save at end when shrinking (must fit in memory)
     constexpr size_t RECENT_DEBUG_HISTORY_SIZE = 10 * 1000000;
     // Scroll debug.log if it's getting too big

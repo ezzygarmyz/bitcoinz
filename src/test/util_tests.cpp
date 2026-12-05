@@ -5,6 +5,8 @@
 #include "util.h"
 
 #include "clientversion.h"
+#include "init.h"
+#include "logging.h"
 #include "primitives/transaction.h"
 #include "test_random.h"
 #include "sync.h"
@@ -12,6 +14,7 @@
 #include "utilmoneystr.h"
 #include "test/test_bitcoin.h"
 
+#include <fstream>
 #include <stdint.h>
 #include <vector>
 
@@ -118,6 +121,73 @@ BOOST_AUTO_TEST_CASE(util_ParseParameters)
 
     BOOST_CHECK(mapArgs["-a"] == "" && mapArgs["-ccc"] == "multiple");
     BOOST_CHECK(mapMultiArgs["-ccc"].size() == 2);
+}
+
+BOOST_AUTO_TEST_CASE(util_debug_log_disable)
+{
+    const map<string, string> savedArgs = mapArgs;
+    const map<string, vector<string> > savedMultiArgs = mapMultiArgs;
+    const bool savedPrintToConsole = fPrintToConsole;
+    const bool savedPrintToDebugLog = fPrintToDebugLog;
+    const bool savedLogTimestamps = fLogTimestamps;
+    const bool savedLogIPs = fLogIPs;
+    const fs::path newLog = fs::current_path() / fs::unique_path("debug-disabled-%%%%%%.log");
+    const fs::path existingLog = fs::current_path() / fs::unique_path("debug-disabled-existing-%%%%%%.log");
+
+    fPrintToConsole = false;
+    fPrintToDebugLog = true;
+    LogPrintStr("queued before logging initialization\n");
+
+    const char* debugDisabledArgs[] = {"bitcoinzd", "-debug=0"};
+    ParseParameters(2, debugDisabledArgs);
+    mapArgs["-debuglogfile"] = newLog.string();
+    InitLogging();
+    BOOST_CHECK(!fPrintToDebugLog);
+    BOOST_CHECK(OpenDebugLog());
+    ShrinkDebugFile();
+    BOOST_CHECK(!fs::exists(newLog));
+
+    {
+        std::ofstream existingFile(existingLog.string().c_str(), std::ios::binary);
+        existingFile << "sentinel";
+    }
+
+    const char* nodebugArgs[] = {"bitcoinzd", "-nodebug"};
+    ParseParameters(2, nodebugArgs);
+    mapArgs["-debuglogfile"] = existingLog.string();
+    fPrintToDebugLog = true;
+    InitLogging();
+    BOOST_CHECK(!fPrintToDebugLog);
+    BOOST_CHECK(OpenDebugLog());
+    ShrinkDebugFile();
+
+    {
+        std::string existingContents;
+        std::ifstream existingFile(existingLog.string().c_str(), std::ios::binary);
+        std::getline(existingFile, existingContents);
+        BOOST_CHECK_EQUAL(existingContents, "sentinel");
+    }
+
+    const char* defaultArgs[] = {"bitcoinzd"};
+    ParseParameters(1, defaultArgs);
+    fPrintToDebugLog = true;
+    InitLogging();
+    BOOST_CHECK(fPrintToDebugLog);
+
+    const char* debugCategoryArgs[] = {"bitcoinzd", "-debug=net"};
+    ParseParameters(2, debugCategoryArgs);
+    fPrintToDebugLog = true;
+    InitLogging();
+    BOOST_CHECK(fPrintToDebugLog);
+
+    fs::remove(newLog);
+    fs::remove(existingLog);
+    mapArgs = savedArgs;
+    mapMultiArgs = savedMultiArgs;
+    fPrintToConsole = savedPrintToConsole;
+    fPrintToDebugLog = savedPrintToDebugLog;
+    fLogTimestamps = savedLogTimestamps;
+    fLogIPs = savedLogIPs;
 }
 
 BOOST_AUTO_TEST_CASE(util_GetArg)
