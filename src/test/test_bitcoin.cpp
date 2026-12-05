@@ -34,7 +34,6 @@
 
 const std::function<std::string(const char*)> G_TRANSLATION_FUN = nullptr;
 
-CClientUIInterface uiInterface; // Declared but not defined in ui_interface.h
 FastRandomContext insecure_rand_ctx(true);
 
 extern bool fPrintToConsole;
@@ -231,14 +230,4 @@ CTxMemPoolEntry TestMemPoolEntryHelper::FromTx(CMutableTransaction &tx, CTxMemPo
 void Shutdown(void* parg)
 {
   exit(0);
-}
-
-void StartShutdown()
-{
-  exit(0);
-}
-
-bool ShutdownRequested()
-{
-  return false;
 }

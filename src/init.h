@@ -23,6 +23,8 @@ void Interrupt();
 void Shutdown();
 //!Initialize the logging infrastructure
 void InitLogging();
+//!Initialize active logging categories from parsed parameters
+void InitLoggingCategories();
 //!Parameter interaction: change current parameters depending on various rules
 void InitParameterInteraction();
 bool AppInit2();

@@ -131,18 +131,22 @@ BOOST_AUTO_TEST_CASE(util_debug_log_disable)
     const bool savedPrintToDebugLog = fPrintToDebugLog;
     const bool savedLogTimestamps = fLogTimestamps;
     const bool savedLogIPs = fLogIPs;
+    const uint32_t savedLogCategories = logCategories.load();
     const fs::path newLog = fs::current_path() / fs::unique_path("debug-disabled-%%%%%%.log");
     const fs::path existingLog = fs::current_path() / fs::unique_path("debug-disabled-existing-%%%%%%.log");
 
     fPrintToConsole = false;
     fPrintToDebugLog = true;
+    logCategories = 0;
     LogPrintStr("queued before logging initialization\n");
 
-    const char* debugDisabledArgs[] = {"bitcoinzd", "-debug=0"};
-    ParseParameters(2, debugDisabledArgs);
+    const char* debugDisabledArgs[] = {"bitcoinzd", "-debug=net", "-debug=0"};
+    ParseParameters(3, debugDisabledArgs);
     mapArgs["-debuglogfile"] = newLog.string();
     InitLogging();
+    InitLoggingCategories();
     BOOST_CHECK(!fPrintToDebugLog);
+    BOOST_CHECK_EQUAL(logCategories.load(), 0U);
     BOOST_CHECK(OpenDebugLog());
     ShrinkDebugFile();
     BOOST_CHECK(!fs::exists(newLog));
@@ -152,12 +156,15 @@ BOOST_AUTO_TEST_CASE(util_debug_log_disable)
         existingFile << "sentinel";
     }
 
-    const char* nodebugArgs[] = {"bitcoinzd", "-nodebug"};
-    ParseParameters(2, nodebugArgs);
+    const char* nodebugArgs[] = {"bitcoinzd", "-debug=net", "-nodebug"};
+    ParseParameters(3, nodebugArgs);
     mapArgs["-debuglogfile"] = existingLog.string();
     fPrintToDebugLog = true;
+    logCategories = 0;
     InitLogging();
+    InitLoggingCategories();
     BOOST_CHECK(!fPrintToDebugLog);
+    BOOST_CHECK_EQUAL(logCategories.load(), 0U);
     BOOST_CHECK(OpenDebugLog());
     ShrinkDebugFile();
 
@@ -171,14 +178,21 @@ BOOST_AUTO_TEST_CASE(util_debug_log_disable)
     const char* defaultArgs[] = {"bitcoinzd"};
     ParseParameters(1, defaultArgs);
     fPrintToDebugLog = true;
+    logCategories = 0;
     InitLogging();
+    InitLoggingCategories();
     BOOST_CHECK(fPrintToDebugLog);
+    BOOST_CHECK_EQUAL(logCategories.load(), 0U);
 
     const char* debugCategoryArgs[] = {"bitcoinzd", "-debug=net"};
     ParseParameters(2, debugCategoryArgs);
     fPrintToDebugLog = true;
+    logCategories = 0;
     InitLogging();
+    InitLoggingCategories();
     BOOST_CHECK(fPrintToDebugLog);
+    BOOST_CHECK(LogAcceptCategory(BCLog::NET));
+    BOOST_CHECK(!LogAcceptCategory(BCLog::RPC));
 
     fs::remove(newLog);
     fs::remove(existingLog);
@@ -188,6 +202,7 @@ BOOST_AUTO_TEST_CASE(util_debug_log_disable)
     fPrintToDebugLog = savedPrintToDebugLog;
     fLogTimestamps = savedLogTimestamps;
     fLogIPs = savedLogIPs;
+    logCategories = savedLogCategories;
 }
 
 BOOST_AUTO_TEST_CASE(util_GetArg)

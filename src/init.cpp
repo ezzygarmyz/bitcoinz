@@ -1015,6 +1015,37 @@ void InitLogging()
     LogPrintf("BitcoinZ version %s (%s)\n", FormatFullVersion(), CLIENT_DATE);
 }
 
+void InitLoggingCategories()
+{
+    if (mapMultiArgs.count("-debug") > 0) {
+        // Special-case: if -debug=0/-nodebug is set, turn off debugging messages
+        const std::vector<std::string>& categories = mapMultiArgs.at("-debug");
+        const bool debugDisabled = IsDebugLoggingDisabled();
+
+        if (!debugDisabled) {
+            for (const auto& cat : categories) {
+                uint32_t flag;
+                if (!GetLogCategory(&flag, &cat)) {
+                    InitWarning(strprintf(_("Unsupported logging category %s.\n"), cat));
+                }
+                logCategories |= flag;
+            }
+        }
+
+        // Special case: if debug=zrpcunsafe, implies debug=zrpc, so add it to debug categories
+        if (!debugDisabled && find(categories.begin(), categories.end(), std::string("zrpcunsafe")) == categories.end()) {
+            std::string zrpcString = "zrpc";
+            if (find(categories.begin(), categories.end(), zrpcString) == categories.end()) {
+                InitWarning(_("Logging category 'zrpcunsafe' requires 'zrpc'\n"));
+                uint32_t flag;
+                if (GetLogCategory(&flag, &zrpcString)) {
+                    logCategories |= flag;
+                }
+            }
+        }
+    }
+}
+
 /** Initialize bitcoin.
  *  @pre Parameters should be parsed and config file should be read.
  */
@@ -1110,33 +1141,7 @@ bool AppInit2()
 
     // ********************************************************* Step 3: parameter-to-internal-flags
 
-    if (mapMultiArgs.count("-debug") > 0) {
-        // Special-case: if -debug=0/-nodebug is set, turn off debugging messages
-        const std::vector<std::string>& categories = mapMultiArgs.at("-debug");
-        const bool debugDisabled = IsDebugLoggingDisabled();
-
-        if (!debugDisabled) {
-            for (const auto& cat : categories) {
-                uint32_t flag;
-                if (!GetLogCategory(&flag, &cat)) {
-                    InitWarning(strprintf(_("Unsupported logging category %s.\n"), cat));
-                }
-                logCategories |= flag;
-            }
-        }
-
-        // Special case: if debug=zrpcunsafe, implies debug=zrpc, so add it to debug categories
-        if (!debugDisabled && find(categories.begin(), categories.end(), std::string("zrpcunsafe")) == categories.end()) {
-            std::string zrpcString = "zrpc";
-            if (find(categories.begin(), categories.end(), zrpcString) == categories.end()) {
-                InitWarning(_("Logging category 'zrpcunsafe' requires 'zrpc'\n"));
-                uint32_t flag;
-                if (GetLogCategory(&flag, &zrpcString)) {
-                    logCategories |= flag;
-                }
-            }
-        }
-    }
+    InitLoggingCategories();
 
     // Check for -debugnet
     if (GetBoolArg("-debugnet", false))
